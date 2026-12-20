@@ -1,0 +1,106 @@
+@model List<FonTrack.Web.Models.Entities.Portfolio>
+@{
+    ViewData["Title"] = "Panelim";
+    var admin = User.IsInRole("Admin");
+    var investor = User.IsInRole("User");
+}
+<section class="panel-wrap mx-auto">
+    <div class="d-flex gap-3 align-items-center justify-content-between flex-wrap">
+        <div>
+            <div class="eyebrow">@(investor ? "Yatırımcı" : admin ? "Sistem yöneticisi" : "Fon yöneticisi")</div>
+            <h1 class="mb-0">Merhaba, @User.Identity?.Name</h1>
+        </div>
+        @if (admin)
+        {
+            <a asp-controller="Users" asp-action="Index" class="btn btn-primary">Kullanıcı yönetimi</a>
+        }
+        else
+        {
+            <a asp-controller="Fund" asp-action="Index" class="btn btn-outline-primary">Yatırım fonları</a>
+        }
+    </div>
+    @if (TempData["Message"] is string message) { <p role="status" class="alert alert-info mt-3">@message</p> }
+    <div class="surface mt-4">
+    @if (investor)
+    {
+        <h2>Portföylerim</h2>
+        <p class="text-secondary">Sanal alış ve satış yapmak için bir portföy açın.</p>
+        <form asp-action="Save" method="post" class="d-flex gap-2 mb-2">
+            <input name="id" type="hidden" value="0"/>
+            <input class="form-control" name="name" aria-label="Yeni portföy adı" placeholder="Yeni portföy adı" maxlength="120" required/>
+            <button class="btn btn-primary">Oluştur</button>
+        </form>
+        @foreach (var p in Model)
+        {
+            <div class="account-row">
+                <div class="d-flex gap-3 align-items-center flex-grow-1">
+                    <a asp-controller="Portfolio" asp-action="Details" asp-route-id="@p.PortfolioId" class="btn btn-dark text-nowrap">İşlemler →</a>
+                    <strong>@p.PortfolioName</strong>
+                </div>
+                <div class="d-flex gap-2">
+                    <form asp-action="Save" method="post" class="d-flex gap-2 flex-grow-1">
+                        <input type="hidden" name="id" value="@p.PortfolioId"/>
+                        <input class="form-control" name="name" aria-label="Portföy adı" value="@p.PortfolioName" maxlength="120" required/>
+                        <button class="btn btn-outline-primary">Güncelle</button>
+                    </form>
+                    <form asp-action="Delete" method="post" onsubmit="return confirm('Portföy silinsin mi?')">
+                        <input type="hidden" name="id" value="@p.PortfolioId"/>
+                        <button class="btn btn-outline-danger">Sil</button>
+                    </form>
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        var funds = (Dictionary<int,string>)ViewBag.Funds;
+        <h2>@(admin ? "Fon atama" : "Fiyat girişi")</h2>
+        @if (funds.Count == 0)
+        {
+            <p class="mb-0">İşlem yapabileceğiniz fon bulunmuyor. Fon atamalarını sistem yöneticisi yapar.</p>
+        }
+        else if (admin && ((Dictionary<int,string>)ViewBag.Managers).Count == 0)
+        {
+            <p class="mb-0">Önce kullanıcı yönetimi ekranından kayıtlı bir hesaba fon yöneticisi rolü verin.</p>
+        }
+        else
+        {
+            <form class="d-grid gap-3" method="post" asp-action="@(admin ? "Assign" : "Price")">
+                <label>Fon
+                    <select class="form-select" id="fund" name="fund" required>
+                        <option value="">Fon seçin</option>
+                        @foreach (var f in funds) { <option value="@f.Key">@f.Value</option> }
+                    </select>
+                </label>
+                <output id="quote" class="text-muted"></output>
+                @if (admin)
+                {
+                    <label>Fon yöneticisi
+                        <select class="form-select" name="manager" required>
+                            <option value="">Yönetici seçin</option>
+                            @foreach (var m in (Dictionary<int,string>)ViewBag.Managers) { <option value="@m.Key">@m.Value</option> }
+                        </select>
+                    </label>
+                }
+                else
+                {
+                    <label>Tarih<input class="form-control" type="date" name="date" required/></label>
+                    <label>Birim fiyat (TL)<input class="form-control" inputmode="decimal" name="price" required/></label>
+                }
+                <button class="btn btn-primary">@(admin ? "Ata" : "Fiyat ekle")</button>
+            </form>
+        }
+    }
+    </div>
+</section>
+@section Scripts {
+<script>
+$("#fund").on("change", function () {
+    const id = this.value;
+    $("#quote").empty();
+    if (id) $.getJSON('@Url.Action("Quote","Panel")', {fund: id})
+        .done(data => { if ($("#fund").val() === id) $("#quote").text("Son kayıt · " + data.text); })
+        .fail(() => { if ($("#fund").val() === id) $("#quote").text("Fiyat alınamadı."); });
+});
+</script>
+}

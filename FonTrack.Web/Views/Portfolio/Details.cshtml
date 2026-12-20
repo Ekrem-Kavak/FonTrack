@@ -1,0 +1,125 @@
+@model PortfolioDetails
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.Portfolio.PortfolioName;
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+    string Money(decimal? x) => x.HasValue ? x.Value.ToString("N2", tr) + " ₺" : "—";
+    string Amount(decimal x) => x.ToString("#,0.######", tr);
+    string Unit(decimal? x) => x?.ToString("#,0.00######", tr) ?? "—";
+    string Tone(decimal? x) => x > 0 ? "gain" : x < 0 ? "loss" : "";
+    var open = Model.Open;
+}
+<a class="back-link" asp-controller="Panel" asp-action="Index">← Portföylerim</a>
+<div class="d-flex align-items-center gap-3 mt-3 mb-4 flex-wrap">
+    <h1 class="m-0">@Model.Portfolio.PortfolioName</h1>
+    <span class="role-tag">Sanal portföy</span>
+</div>
+@if (TempData["TradeError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
+@if (TempData["Success"] is string success) { <p class="alert alert-success" role="status">@success</p> }
+<div class="metrics mb-4">
+    <div class="metric primary"><span>Portföy değeri</span><strong id="value">@Money(Model.Value)</strong></div>
+    <div class="metric"><span>Kalan maliyet</span><strong id="cost">@Money(Model.Cost)</strong></div>
+    <div class="metric"><span>Satış kârı / zararı</span><strong id="realized" class="@Tone(Model.Realized)">@Money(Model.Realized)</strong></div>
+    <div class="metric"><span>Açık kâr / zarar</span><strong id="openProfit" class="@Tone(Model.Unrealized)">@Money(Model.Unrealized)</strong></div>
+    <div class="metric"><span>Toplam kâr / zarar</span><strong id="profit" class="@Tone(Model.Profit)">@Money(Model.Profit)</strong></div>
+</div>
+<section class="surface mb-4">
+    <h2>Fon al / sat</h2>
+    <p class="text-secondary small">Tarih seçtiğinizde o günün kayıtlı fiyatı kullanılır. Vergi ve komisyon hesaba katılmaz.</p>
+    <form asp-action="Trade" method="post" id="trade" data-prices="@Url.Action("Prices")">
+        <input type="hidden" name="id" value="@Model.Portfolio.PortfolioId" />
+        <input type="hidden" name="version" value="@Model.Version" />
+        <div class="row g-3">
+            <label class="col-md-3 col-lg-2">İşlem
+                <select class="form-select" name="side" id="side">
+                    <option value="BUY">Alış</option>
+                    <option value="SELL">Satış</option>
+                </select>
+            </label>
+            <label class="col-md-9 col-lg-5">Fon
+                <select class="form-select" name="fund" id="fund" required>
+                    <option value="">Fon seçin</option>
+                    @foreach (var fund in Model.Funds.Where(f => f.IsActive == true))
+                    {
+                        var held = Model.Positions.GetValueOrDefault(fund.FundId)?.Units ?? 0m;
+                        <option value="@fund.FundId" data-held="@Amount(held)">@fund.FundCode · @fund.FundName</option>
+                    }
+                </select>
+            </label>
+            <label class="col-md-7 col-lg-3">Tarih ve birim fiyat
+                <select class="form-select" name="priceId" id="priceId" required disabled><option value="">Önce fon seçin</option></select>
+            </label>
+            <label class="col-md-5 col-lg-2">Pay adedi
+                <input class="form-control" name="quantity" id="quantity" placeholder="0" inputmode="decimal" maxlength="21" required />
+            </label>
+        </div>
+        <div class="trade-foot">
+            <output id="held" class="text-secondary"></output>
+            <div class="d-flex gap-3 flex-wrap align-items-center">
+                <output id="estimate">İşlem tutarı —</output>
+                <button id="confirm" class="btn btn-primary" disabled>Alışı kaydet</button>
+            </div>
+        </div>
+    </form>
+</section>
+<section class="surface mb-4">
+    <h2>Portföydeki fonlar</h2>
+    @if (open.Count == 0)
+    {
+        <p class="text-secondary mb-0">Bu portföyde henüz açık pozisyon yok.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table text-end text-nowrap align-middle mb-0">
+                <thead><tr><th class="text-start">Fon</th><th>Pay</th><th>Ort. maliyet (₺)</th><th>Son fiyat (₺)</th><th>Fiyat tarihi</th><th>Değer</th><th>Açık kâr / zarar</th></tr></thead>
+                <tbody>
+                    @foreach (var item in open)
+                    {
+                        <tr>
+                            <th class="text-start" title="@item.Fund.FundName">@item.Fund.FundCode</th>
+                            <td>@Amount(item.Balance.Units)</td>
+                            <td>@Unit(item.Balance.Average)</td>
+                            <td>@Unit(item.Fund.CurrentPrice)</td>
+                            <td>@(item.Fund.LastPriceDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                            <td>@Money(item.Value)</td>
+                            <td class="@Tone(item.OpenProfit)">@Money(item.OpenProfit)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-secondary mb-0 mt-3">Değer, her fonun son kayıtlı fiyatına göre hesaplanır. Satışlardan gelen nakit dahil değildir.</p>
+    }
+</section>
+<section class="surface">
+    <h2>İşlem geçmişi <span class="role-tag">@Model.History.Count</span></h2>
+    @if (Model.History.Count == 0)
+    {
+        <p class="text-secondary mb-0">İlk işleminiz burada görünecek.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table id="history" class="table text-nowrap align-middle mb-0">
+                <thead><tr><th>Tarih</th><th>Fon</th><th>İşlem</th><th class="text-end">Pay</th><th class="text-end">Birim fiyat (₺)</th><th class="text-end">Tutar</th></tr></thead>
+                <tbody>
+                @foreach (var t in Model.History)
+                {
+                    <tr>
+                        <td>@t.TransactionDate.ToString("dd.MM.yyyy")</td>
+                        <th title="@t.Fund.FundName">@t.Fund.FundCode</th>
+                        <td><span class="role-tag">@(t.TransactionType == "BUY" ? "Alış" : "Satış")</span></td>
+                        <td class="text-end">@Amount(t.Quantity)</td>
+                        <td class="text-end">@Unit(t.UnitPrice)</td>
+                        <td class="text-end">@Money(t.UnitPrice * t.Quantity)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+@section Scripts {
+    <script src="~/js/trade.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+.DS_Store
+.env
+secrets.json
+*.user
+*.pfx
+*.pem
+__pycache__/

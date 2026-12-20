@@ -1,0 +1,29 @@
+@model List<FonTrack.Web.Controllers.UserRow>
+@{ ViewData["Title"] = "Kullanıcı yönetimi"; }
+<a class="back-link" asp-controller="Panel" asp-action="Index">← Fon atamaya dön</a>
+<h1 class="mt-3">Kullanıcı yönetimi</h1>
+<p class="text-secondary">Yatırımcıya dönen yöneticinin fon atamaları kapanır. Rol değişikliği için kullanıcı yeniden giriş yapar.</p>
+@if (TempData["Message"] is string note) { <p role="status" class="alert alert-success">@note</p> }
+<section class="surface">
+    @foreach (var person in Model)
+    {
+        <div class="account-row">
+            <div><strong>@person.FirstName @person.LastName</strong><div class="small text-secondary">@person.Email</div></div>
+            @if (person.RoleName == "Admin")
+            {
+                <span class="role-tag">Sistem yöneticisi</span>
+            }
+            else
+            {
+                <form asp-action="Change" method="post" class="d-flex gap-2">
+                    <input type="hidden" name="id" value="@person.Id" />
+                    <select class="form-select" name="role" aria-label="@person.Email için rol">
+                        <option value="User" selected="@(person.RoleName == "User")">Yatırımcı</option>
+                        <option value="FundManager" selected="@(person.RoleName == "FundManager")">Fon yöneticisi</option>
+                    </select>
+                    <button class="btn btn-outline-primary">Kaydet</button>
+                </form>
+            }
+        </div>
+    }
+</section>

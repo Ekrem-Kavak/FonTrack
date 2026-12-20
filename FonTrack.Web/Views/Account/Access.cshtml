@@ -1,0 +1,19 @@
+@model bool
+@{
+    ViewData["Title"] = Model ? "Kayıt ol" : "Giriş yap";
+}
+<section class="card shadow-sm mx-auto p-4 my-5" style="max-width:430px">
+    <h1 class="h3 mb-3">@ViewData["Title"]</h1>
+    @if(ViewBag.Error != null){ <p role="alert" class="text-danger">@ViewBag.Error</p> }
+    @if(TempData["Notice"] is string note){ <p class="text-success">@note</p> }
+    <form method="post" asp-controller="Account" asp-action="@(Model ? "Register" : "Login")" class="d-grid gap-3">
+        @if(Model){
+            <label>Ad<input class="form-control" name="first" maxlength="80" required /></label>
+            <label>Soyad<input class="form-control" name="last" maxlength="80" required /></label>
+        }
+        <label>E-posta<input class="form-control" name="email" type="email" maxlength="254" required /></label>
+        <label>Parola @(Model ? "(10–128 karakter)" : "")<input class="form-control" name="password" type="password" maxlength="128" required /></label>
+        <button class="btn btn-primary">@ViewData["Title"]</button>
+        <a asp-controller="Account" asp-action="@(Model ? "Login" : "Register")">@(Model ? "Giriş yap" : "Hesap oluştur")</a>
+    </form>
+</section>

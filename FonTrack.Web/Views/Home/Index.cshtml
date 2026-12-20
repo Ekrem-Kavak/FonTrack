@@ -1,0 +1,9 @@
+@{ ViewData["Title"] = "Ana Sayfa"; }
+<div class="card shadow-sm p-4 p-md-5 my-5">
+    <h1 class="h2">FonTrack’e hoş geldin, @User.Identity?.Name</h1>
+    <p>Fonların son kayıtlı fiyatlarını inceleyebilir veya hesabına ait işlemler için panelini açabilirsin.</p>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-primary" asp-controller="Fund" asp-action="Index">Yatırım Fonları</a>
+        <a class="btn btn-outline-primary" asp-controller="Panel" asp-action="Index">Panelim</a>
+    </div>
+</div>

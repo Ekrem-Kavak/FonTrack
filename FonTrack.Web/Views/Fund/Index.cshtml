@@ -1,0 +1,91 @@
+@using System.Globalization
+@model List<FonTrack.Web.Models.Entities.VwFundDetail>
+@{
+    ViewData["Title"] = "Yatırım Fonları";
+    var tr = CultureInfo.GetCultureInfo("tr-TR");
+}
+<h1 class="h2 fw-bold">Yatırım Fonları</h1>
+<p class="text-muted">Fiyatlar her fonun son kayıt tarihine aittir.</p>
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-primary text-white p-4">
+            <span>Aktif Fon Sayısı</span><strong class="fs-2">@ViewBag.TotalFunds</strong>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-success text-white p-4">
+            <span>Fon Kategorisi</span><strong class="fs-2">@ViewBag.TotalCategories</strong>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-dark text-white p-4">
+            <span>Toplam Fiyat Kaydı</span><strong class="fs-2">@ViewBag.TotalPrices</strong>
+        </div>
+    </div>
+</div>
+<section class="card border-0 shadow-sm p-3 p-md-4">
+    <h2 class="h5 fw-bold mb-3">Fon Listesi</h2>
+    <div class="row g-3 mb-4">
+        <div class="col-md-8">
+            <input type="search" id="fundSearch" class="form-control" aria-label="Fon ara" placeholder="Fon kodu veya fon adı arayın…" />
+        </div>
+        <div class="col-md-4">
+            <select id="categoryFilter" class="form-select" aria-label="Kategori seç">
+                <option value="">Tüm Kategoriler</option>
+                @foreach (var category in Model.Select(f => f.CategoryName).Distinct().OrderBy(c => c))
+                {
+                    <option value="@category">@category</option>
+                }
+            </select>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle" id="fundTable">
+            <thead class="table-light text-nowrap">
+                <tr><th>Fon Kodu</th><th>Fon Adı</th><th>Kategori</th><th>Son Fiyat</th><th>Fiyat Tarihi</th><th>Risk</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var fund in Model)
+                {
+                    <tr data-category="@fund.CategoryName">
+                        <td><span class="badge bg-primary">@fund.FundCode</span></td>
+                        <td>
+                            <div class="fw-semibold">@fund.FundName</div>
+                            <small class="text-muted">@fund.ManagementCompany</small>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">@fund.CategoryName</span></td>
+                        <td class="fw-bold text-nowrap">@(fund.CurrentPrice.HasValue ? fund.CurrentPrice.Value.ToString("N6", tr) + " ₺" : "—")</td>
+                        <td class="text-nowrap">@(fund.LastPriceDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                        <td>@(fund.RiskLevel.HasValue ? $"{fund.RiskLevel}/7" : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p id="noResults" role="status" class="text-center text-muted py-3" hidden>Aramanızla eşleşen fon bulunamadı.</p>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        const searchInput = document.getElementById("fundSearch");
+        const categoryFilter = document.getElementById("categoryFilter");
+        const rows = document.querySelectorAll("#fundTable tbody tr");
+        function filterFunds() {
+            const query = searchInput.value.trim();
+            let count = 0;
+            for (const row of rows) {
+                const code = row.cells[0].textContent.trim().toLowerCase();
+                const name = row.cells[1].textContent.toLocaleLowerCase("tr-TR");
+                const matches = code.includes(query.toLowerCase()) ||
+                                name.includes(query.toLocaleLowerCase("tr-TR"));
+                const category = categoryFilter.value;
+                row.hidden = !matches || (category !== "" && category !== row.dataset.category);
+                if (!row.hidden) count++;
+            }
+            document.getElementById("noResults").hidden = count > 0;
+        }
+        searchInput.addEventListener("input", filterFunds);
+        categoryFilter.addEventListener("change", filterFunds);
+        filterFunds();
+    </script>
+}
